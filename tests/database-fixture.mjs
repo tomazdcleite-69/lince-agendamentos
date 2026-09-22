@@ -47,13 +47,15 @@ export async function createTestDatabase() {
 }
 
 export async function applyMigration(db) {
-  await db.exec(
-    await readFile(
-      new URL(
-        "../supabase/migrations/202609160001_add_booking_type_demand_requester_archive.sql",
-        import.meta.url,
+  for (const filename of [
+    "202609160001_add_booking_type_demand_requester_archive.sql",
+    "202609210001_allow_unclassified_principal_bookings.sql",
+  ]) {
+    await db.exec(
+      await readFile(
+        new URL(`../supabase/migrations/${filename}`, import.meta.url),
+        "utf8",
       ),
-      "utf8",
-    ),
-  );
+    );
+  }
 }

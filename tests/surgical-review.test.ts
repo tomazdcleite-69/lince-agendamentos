@@ -54,7 +54,7 @@ test("candidate archiving across weeks, independent fingerprints, atomic stale c
   } finally { await db.close(); }
 });
 
-test("no demand default; legacy null updates; INSERT and structural UPDATE invariants", async () => {
+test("no demand default; public principal null demand; avulso demand and structural invariants", async () => {
   const db = await createTestDatabase();
   try {
     const session = randomUUID(), legacy = randomUUID();
@@ -66,14 +66,22 @@ test("no demand default; legacy null updates; INSERT and structural UPDATE invar
     await db.query("update bookings set notes='Legacy remains valid' where id=$1",[legacy]);
     await db.query("update bookings set booking_type=null, demand=null where id=$1",[legacy]);
     assert.equal((await db.query("select demand from bookings where id=$1",[legacy])).rows[0].demand,null);
-    await assert.rejects(db.query("insert into bookings(session_id,company_name,contact_name,contact_email,candidates_count,public_token) values ($1,'New','Team','a@example.test',1,$2)",[session,randomUUID()]),/Demanda/);
+    const [publicBooking] = (await db.query("insert into bookings(session_id,company_name,contact_name,contact_email,candidates_count,public_token) values ($1,'New','Team','a@example.test',1,$2) returning demand",[session,randomUUID()])).rows;
+    assert.equal(publicBooking.demand, null);
+    await assert.rejects(db.query("insert into bookings(booking_type,assessment_modality,scheduled_date,scheduled_time,company_name,contact_name,contact_email,candidates_count,public_token) values ('avulso','presencial','2099-09-14','16:00','Manual','Team','a@example.test',1,$1)",[randomUUID()]),/Demanda/);
     await db.query("update bookings set demand='avaliacao_psicologica' where id=$1",[legacy]);
-    for (const set of ["demand=null", "demand='bad'", "session_id=null", "assessment_modality='online'", "booking_type='avulso'", "scheduled_date='2099-09-14'"]) {
+    await db.query("update bookings set demand=null where id=$1",[legacy]);
+    await db.query("update bookings set demand='avaliacao_psicologica' where id=$1",[legacy]);
+    for (const set of ["demand='bad'", "session_id=null", "assessment_modality='online'", "booking_type='avulso'", "scheduled_date='2099-09-14'"]) {
       await assert.rejects(db.query(`update bookings set ${set} where id=$1`,[legacy]));
     }
     await db.query("update bookings set assessment_modality='online',session_id=null where id=$1",[legacy]);
     await assert.rejects(db.query("update bookings set session_id=$1 where id=$2",[session,legacy]));
     await db.query("update bookings set booking_type='avulso',assessment_modality='presencial',scheduled_date='2099-09-14',scheduled_time='16:00' where id=$1",[legacy]);
+    await assert.rejects(
+      db.query("update bookings set demand=null where id=$1", [legacy]),
+      /Demanda obrigatoria para agendamentos avulsos/,
+    );
     await assert.rejects(db.query("update bookings set scheduled_time=null where id=$1",[legacy]));
     await assert.rejects(db.query("update bookings set assessment_modality='online' where id=$1",[legacy]));
     const options = (await db.query("select reloptions from pg_class where oid='test_room_sessions_with_availability'::regclass")).rows[0].reloptions;

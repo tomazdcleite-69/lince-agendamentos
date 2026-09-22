@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { normalizeAssessmentModality } from "@/lib/assessmentModality";
-import { isBookingDemand } from "@/lib/bookingOperations";
 import {
   buildCustomerBookingEmail,
   buildLinceNotificationEmail,
@@ -193,13 +192,6 @@ export async function POST(request: Request) {
   const contactEmail = getString(payload, "contact_email").toLowerCase();
   const contactPhone = getString(payload, "contact_phone");
   const notes = getString(payload, "notes");
-  // Older public clients already request psychological assessments without this field.
-  const demand =
-    payload.demand === undefined
-      ? "avaliacao_psicologica"
-      : getString(payload, "demand");
-  if (!isBookingDemand(demand))
-    return errorResponse("Selecione uma demanda válida.");
   const assessmentModality = normalizeAssessmentModality(
     getString(payload, "assessment_modality"),
   );
@@ -289,7 +281,6 @@ export async function POST(request: Request) {
     "create_principal_booking",
     {
       p_booking: {
-        demand,
         requester_email: contactEmail,
         assessment_modality: assessmentModality,
         company_name: companyName,

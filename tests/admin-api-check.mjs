@@ -197,7 +197,6 @@ const publicPayload = {
   contact_name: "Public Contact",
   contact_email: "public@example.test",
   service_company: "lince",
-  demand: "avaliacao_psicologica",
   candidates: ["First Candidate", "Second Candidate"].map((name) => ({
     candidate_name: name,
     desired_role: "Analista",
@@ -215,7 +214,7 @@ for (const modality of ["presencial", "online"]) {
   const savedCandidates = await (await fetch(`${fixture}/booking_candidates?booking_id=eq.${saved.id}`)).json();
   assert.equal(saved.booking_type, "principal");
   assert.equal(saved.requester_email, publicPayload.contact_email);
-  assert.equal(saved.demand, publicPayload.demand);
+  assert.equal(saved.demand, null);
   assert.equal(savedCandidates.length, 2);
   for (const candidate of savedCandidates) {
     assert.equal(candidate.candidate_session_id, modality === "presencial" ? session.id : null);
@@ -250,11 +249,33 @@ for (const modality of ["presencial", "online"]) {
   assert.equal(afterCancel.find((c) => c.id === savedCandidates[0].id).candidate_status, "cancelado");
   assert.equal(afterCancel.find((c) => c.id === savedCandidates[1].id).candidate_status, "confirmado");
 }
+const manipulatedDemand = await call("/api/bookings", {
+  ...publicPayload,
+  assessment_modality: "online",
+  session_id: null,
+  demand: "recrutamento_selecao",
+}, false);
+assert.equal(manipulatedDemand.status, 200, JSON.stringify(manipulatedDemand.body));
+const [manipulatedBooking] = await (
+  await fetch(`${fixture}/bookings?id=eq.${manipulatedDemand.body.booking_id}`)
+).json();
+assert.equal(manipulatedBooking.demand, null);
+const arbitraryDemand = await call("/api/bookings", {
+  ...publicPayload,
+  assessment_modality: "online",
+  session_id: null,
+  demand: "demanda_invalida",
+}, false);
+assert.equal(arbitraryDemand.status, 200, JSON.stringify(arbitraryDemand.body));
+const [arbitraryDemandBooking] = await (
+  await fetch(`${fixture}/bookings?id=eq.${arbitraryDemand.body.booking_id}`)
+).json();
+assert.equal(arbitraryDemandBooking.demand, null);
 assert.equal((await call("/api/public/candidates/cancel", {
   token: rows[0].public_token,
   candidate_id: candidates[0].id,
 }, false)).status, 404);
-console.log("PASS: public presencial/online, multiple candidates, confirmation, status, individual rescheduling/cancellation and manual booking isolation. No email was sent.");
+console.log("PASS: public presencial/online without demand, ignored valid and invalid manipulated demand, multiple candidates, confirmation, status, individual rescheduling/cancellation and manual booking isolation. No email was sent.");
 
 // A sibling in the following week must survive archiving in the rendered admin table.
 async function insertFixture(table, payload) {

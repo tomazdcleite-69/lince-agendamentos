@@ -2,7 +2,6 @@
 
 import { FormEvent, useMemo, useState } from "react";
 import ScheduleGrid from "@/components/ScheduleGrid";
-import { BOOKING_DEMAND_LABELS } from "@/types";
 import {
   getTodayInSaoPauloDateKey,
   isSessionBookable,
@@ -20,7 +19,6 @@ type BookingFormProps = {
 };
 
 type FormState = {
-  demand: string;
   company_name: string;
   contact_name: string;
   contact_email: string;
@@ -37,7 +35,6 @@ type CandidateForm = {
 };
 
 const initialFormState: FormState = {
-  demand: "",
   company_name: "",
   contact_name: "",
   contact_email: "",
@@ -333,26 +330,6 @@ export default function BookingForm({
                 className="h-14 rounded-full border-0 bg-white px-6 text-center text-slate-950 shadow-inner outline-none transition placeholder:text-slate-700 focus:ring-4 focus:ring-white/40"
                 placeholder="Escreva aqui"
               />
-            </label>
-
-            <label className="grid gap-1 text-center text-sm font-medium text-white sm:col-span-2">
-              Demanda
-              <select
-                required
-                name="demand"
-                value={form.demand}
-                onChange={(event) => updateField("demand", event.target.value)}
-                className="h-14 rounded-full border-0 bg-white px-6 text-center text-slate-950 outline-none focus:ring-4 focus:ring-white/40"
-              >
-                <option value="" disabled>
-                  Selecione a demanda
-                </option>
-                {Object.entries(BOOKING_DEMAND_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
             </label>
 
             <label className="grid gap-1 text-center text-sm font-medium text-white sm:col-span-2">
