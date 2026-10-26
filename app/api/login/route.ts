@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import {
   ADMIN_ACCESS_TOKEN_COOKIE,
   ADMIN_REFRESH_TOKEN_COOKIE,
+  isAuthorizedAdminUser,
 } from "@/lib/auth";
 import { supabaseAuth } from "@/lib/supabase";
 
@@ -42,8 +43,12 @@ export async function POST(request: Request) {
     password,
   });
 
-  if (error || !data.session) {
+  if (error || !data.session || !data.user) {
     return errorResponse("E-mail ou senha inválidos.", 401);
+  }
+
+  if (!isAuthorizedAdminUser(data.user)) {
+    return errorResponse("Acesso administrativo não autorizado.", 403);
   }
 
   const cookieStore = await cookies();

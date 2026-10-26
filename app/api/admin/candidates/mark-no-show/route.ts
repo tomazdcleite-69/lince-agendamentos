@@ -1,16 +1,17 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { mkdir, writeFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { getAdminAccess } from "@/lib/auth";
+import { resolveCandidateSchedule, type CandidateSchedule } from "@/lib/candidateSchedule";
 import { buildCandidateNoShowEmail } from "@/lib/emailTemplates";
 import { getEmailConfig, getResendClient } from "@/lib/resend";
+import { getPublicOrigin } from "@/lib/publicOrigin";
+import { homologMailCaptureEnabled } from "@/lib/scheduleHomologNotifications";
+import { isBookingStatusAdminUser } from "@/lib/scheduleAdminPolicy";
 import { supabaseAdmin } from "@/lib/supabase";
 import type { AssessmentModality, CandidateStatus } from "@/types";
 
 export const runtime = "nodejs";
-
-type NoShowSession = {
-  session_date: string;
-  start_time: string;
-};
 
 type NoShowBooking = {
   booking_type: string | null;
@@ -20,13 +21,15 @@ type NoShowBooking = {
   company_name: string;
   contact_email: string;
   id: string;
-  test_room_sessions: NoShowSession | NoShowSession[] | null;
+  session_id: string | null;
 };
 
 type NoShowCandidate = {
   bookings: NoShowBooking | NoShowBooking[] | null;
+  archived_at: string | null;
   candidate_status: CandidateStatus;
   candidate_name: string;
+  candidate_session_id: string | null;
   id: string;
   desired_role: string;
   no_show_notified_at: string | null;
@@ -72,22 +75,6 @@ function getRelatedBooking(candidate: NoShowCandidate) {
     : candidate.bookings;
 }
 
-function getRelatedSession(booking: NoShowBooking) {
-  if (
-    booking.booking_type === "avulso" &&
-    booking.scheduled_date &&
-    booking.scheduled_time
-  ) {
-    return {
-      session_date: booking.scheduled_date,
-      start_time: booking.scheduled_time,
-    };
-  }
-  return Array.isArray(booking.test_room_sessions)
-    ? booking.test_room_sessions[0]
-    : booking.test_room_sessions;
-}
-
 async function setNotificationTimestamp(
   candidateId: string,
   timestamp: string,
@@ -103,10 +90,21 @@ async function setNotificationTimestamp(
 }
 
 export async function POST(request: Request) {
-  const user = await getCurrentUser();
+  const access = await getAdminAccess();
+  if (access.response) return access.response;
+  const user = access.user!;
 
-  if (!user) {
-    return errorResponse("Não autorizado.", 401);
+  if (!isBookingStatusAdminUser(user.id,
+    process.env.LINCE_BOOKING_STATUS_ADMIN_USER_IDS,
+    process.env.LINCE_SCHEDULE_ADMIN_USER_IDS)) {
+    return errorResponse("Sem permissão para registrar não comparecimento.", 403);
+  }
+
+  let appUrl: string;
+  try {
+    appUrl = getPublicOrigin();
+  } catch {
+    return errorResponse("Configuração de links indisponível. Tente novamente mais tarde.", 503);
   }
 
   let payload: Record<string, unknown>;
@@ -126,7 +124,7 @@ export async function POST(request: Request) {
   const { data, error } = await supabaseAdmin
     .from("booking_candidates")
     .select(
-      "id, candidate_status, candidate_name, desired_role, no_show_notified_at, bookings(id, company_name, contact_email, assessment_modality, booking_type, scheduled_date, scheduled_time, test_room_sessions(session_date, start_time))",
+      "id, archived_at, candidate_status, candidate_session_id, candidate_name, desired_role, no_show_notified_at, bookings(id, session_id, company_name, contact_email, assessment_modality, booking_type, scheduled_date, scheduled_time)",
     )
     .eq("id", candidateId)
     .maybeSingle();
@@ -143,22 +141,44 @@ export async function POST(request: Request) {
     return errorResponse("Agendamento vinculado não encontrado.", 404);
   }
 
-  if (candidate.candidate_status !== "confirmado") {
+  if (candidate.candidate_status !== "confirmado" || candidate.archived_at) {
     return errorResponse(
       "Apenas candidatos confirmados podem ser marcados como ausentes.",
       409,
     );
   }
 
-  const { error: statusError } = await supabaseAdmin
+  let session: CandidateSchedule | null;
+  try {
+    session = await resolveCandidateSchedule(candidate.candidate_session_id, booking, async (id) => {
+      const { data: found, error: sessionError } = await supabaseAdmin.from("test_room_sessions")
+        .select("session_date, start_time").eq("id", id).maybeSingle();
+      if (sessionError) throw sessionError;
+      return found;
+    });
+  } catch {
+    return errorResponse("Não foi possível consultar a sessão do candidato.", 500);
+  }
+
+  let statusUpdate = supabaseAdmin
     .from("booking_candidates")
     .update({
       candidate_status: "nao_compareceu",
     })
-    .eq("id", candidateId);
+    .eq("id", candidateId)
+    .eq("candidate_status", "confirmado")
+    .is("archived_at", null);
+  statusUpdate = candidate.candidate_session_id
+    ? statusUpdate.eq("candidate_session_id", candidate.candidate_session_id)
+    : statusUpdate.is("candidate_session_id", null);
+  const { data: updatedCandidate, error: statusError } = await statusUpdate
+    .select("id").maybeSingle();
 
   if (statusError) {
     return errorResponse("Não foi possível atualizar o status.", 500);
+  }
+  if (!updatedCandidate) {
+    return errorResponse("O candidato foi alterado. Atualize a página e tente novamente.", 409);
   }
 
   if (candidate.no_show_notified_at) {
@@ -168,10 +188,11 @@ export async function POST(request: Request) {
     });
   }
 
+  const localCapture = homologMailCaptureEnabled();
   const { from } = getEmailConfig();
-  const resend = getResendClient();
+  const resend = localCapture ? null : getResendClient();
 
-  if (!from || !resend) {
+  if (!localCapture && (!from || !resend)) {
     console.error("[email] Configuração de e-mail incompleta.", {
       hasEmailFrom: Boolean(from),
       hasResendApiKey: Boolean(process.env.RESEND_API_KEY),
@@ -185,8 +206,8 @@ export async function POST(request: Request) {
     });
   }
 
-  const session = getRelatedSession(booking);
   const noShowEmail = buildCandidateNoShowEmail({
+    appUrl,
     assessmentModality: booking.assessment_modality,
     candidateName: candidate.candidate_name,
     companyName: booking.company_name,
@@ -196,23 +217,32 @@ export async function POST(request: Request) {
   });
 
   try {
-    const result = await resend.emails.send({
-      from,
-      html: noShowEmail.html,
-      subject: noShowEmail.subject,
-      to: booking.contact_email,
-    });
-
-    if (result.error) {
-      console.error("[email] Falha retornada pelo Resend.", {
-        error: normalizeEmailError(result.error),
-        messageType: "nao_compareceu",
+    if (localCapture) {
+      const directory = resolve(process.cwd(), "homolog", ".mail-capture");
+      await mkdir(directory, { recursive: true });
+      try {
+        await writeFile(resolve(directory, `no-show-${candidate.id}.json`), JSON.stringify({
+          candidateId: candidate.id, to: booking.contact_email,
+          subject: noShowEmail.subject, html: noShowEmail.html,
+        }, null, 2), { encoding: "utf8", flag: "wx" });
+      } catch (captureError) {
+        if (!(captureError && typeof captureError === "object" && "code" in captureError && captureError.code === "EEXIST")) {
+          throw captureError;
+        }
+      }
+    } else if (from && resend) {
+      const result = await resend.emails.send({
+        from, html: noShowEmail.html, subject: noShowEmail.subject,
+        to: booking.contact_email,
       });
-
-      return NextResponse.json({
-        email_warning: "Status atualizado, mas houve falha no envio do e-mail.",
-        success: true,
-      });
+      if (result.error) {
+        console.error("[email] Falha retornada pelo Resend.", {
+          error: normalizeEmailError(result.error), messageType: "nao_compareceu",
+        });
+        return NextResponse.json({
+          email_warning: "Status atualizado, mas houve falha no envio do e-mail.", success: true,
+        });
+      }
     }
   } catch (emailError) {
     console.error("[email] Erro ao enviar e-mail.", {

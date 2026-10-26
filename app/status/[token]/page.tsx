@@ -114,6 +114,12 @@ export default async function StatusPage({ params }: StatusPageProps) {
   const candidateSessionById = new Map(
     candidateSessions.map((session) => [session.id, session]),
   );
+  const effectiveSessions = candidates.map(candidate =>
+    candidateSessionById.get(candidate.candidate_session_id ?? booking?.session_id ?? ""),
+  );
+  const distinctSchedules = new Set(effectiveSessions.filter(session => session)
+    .map(session => `${session!.session_date}|${session!.start_time}`));
+  const singleSchedule = distinctSchedules.size === 1 ? effectiveSessions.find(session => session) : null;
   const bookingAllowsCandidateActions =
     booking &&
     !["cancelado", "realizado", "nao_compareceu"].includes(booking.status);
@@ -222,9 +228,8 @@ export default async function StatusPage({ params }: StatusPageProps) {
                 <div className="rounded-2xl border border-slate-200 p-4">
                   <dt className="text-sm font-semibold text-slate-500">Data</dt>
                   <dd className="mt-1 font-black capitalize text-[#1f1230]">
-                    {booking.test_room_sessions
-                      ? formatDate(booking.test_room_sessions.session_date)
-                      : "Não informada"}
+                    {distinctSchedules.size > 1 ? "Consulte cada candidato abaixo" : singleSchedule
+                      ? formatDate(singleSchedule.session_date) : "Não informada"}
                   </dd>
                 </div>
                 <div className="rounded-2xl border border-slate-200 p-4">
@@ -232,9 +237,8 @@ export default async function StatusPage({ params }: StatusPageProps) {
                     Horário
                   </dt>
                   <dd className="mt-1 font-black text-[#1f1230]">
-                    {booking.test_room_sessions
-                      ? formatTime(booking.test_room_sessions.start_time)
-                      : "Não informado"}
+                    {distinctSchedules.size > 1 ? "Horários por candidato" : singleSchedule
+                      ? formatTime(singleSchedule.start_time) : "Não informado"}
                   </dd>
                 </div>
               </>

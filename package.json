@@ -4,10 +4,22 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "dev:homolog": "node scripts/homolog.mjs dev",
+    "build:homolog": "node scripts/homolog.mjs build",
+    "homolog:start": "node scripts/homolog.mjs start",
+    "homolog:stop": "node scripts/homolog.mjs stop",
+    "homolog:seed-auth": "node scripts/homolog.mjs seed-auth",
+    "homolog:sync-migrations": "node scripts/homolog.mjs sync-migrations",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "tsx --test --test-concurrency=1 tests/*.test.ts",
+    "test:postgres": "node tests/schedule-postgres-concurrency.mjs",
+    "test:homolog": "node tests/homolog-integration.mjs",
+    "test:admin:homolog": "node tests/schedule-admin-homolog.mjs",
+    "test:move:homolog": "node tests/schedule-move-homolog.mjs",
+    "test:status:homolog": "node tests/status-no-show-homolog.mjs",
+    "test:security:homolog": "node tests/consolidated-http-homolog.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.105.4",

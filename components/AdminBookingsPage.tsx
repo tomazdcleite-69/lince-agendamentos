@@ -218,7 +218,7 @@ function getCandidateDateWithSession(
   row: AdminCandidateRow,
   sessions: AdminSessionMap,
 ) {
-  if (row.booking.booking_type === "avulso")
+  if (row.booking.booking_type === "avulso" && !row.candidate_session_id)
     return row.booking.scheduled_date
       ? formatDate(row.booking.scheduled_date)
       : "Não informada";
@@ -245,7 +245,7 @@ function getCandidateTimeWithSession(
   row: AdminCandidateRow,
   sessions: AdminSessionMap,
 ) {
-  if (row.booking.booking_type === "avulso")
+  if (row.booking.booking_type === "avulso" && !row.candidate_session_id)
     return row.booking.scheduled_time
       ? formatTime(row.booking.scheduled_time)
       : "Não informado";
@@ -262,7 +262,7 @@ function getCandidateFilterHourWithSession(
   row: AdminCandidateRow,
   sessions: AdminSessionMap,
 ) {
-  if (row.booking.booking_type === "avulso")
+  if (row.booking.booking_type === "avulso" && !row.candidate_session_id)
     return row.booking.scheduled_time?.slice(0, 5) ?? "";
   if (row.booking.assessment_modality === "online") {
     return getLegacyCandidateFilterHour(row);
@@ -279,7 +279,7 @@ function getCandidateFilterDateWithSession(
   row: AdminCandidateRow,
   sessions: AdminSessionMap,
 ) {
-  if (row.booking.booking_type === "avulso")
+  if (row.booking.booking_type === "avulso" && !row.candidate_session_id)
     return row.booking.scheduled_date ?? "";
   if (row.booking.assessment_modality === "online") {
     return "";

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { getAdminAccess } from "@/lib/auth";
 import { supabaseAdmin } from "@/lib/supabase";
 
 export const runtime = "nodejs";
@@ -15,11 +15,8 @@ function getString(payload: Record<string, unknown>, key: string) {
 }
 
 export async function POST(request: Request) {
-  const user = await getCurrentUser();
-
-  if (!user) {
-    return errorResponse("Não autorizado.", 401);
-  }
+  const access = await getAdminAccess();
+  if (access.response) return access.response;
 
   let payload: Record<string, unknown>;
 

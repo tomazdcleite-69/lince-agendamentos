@@ -68,7 +68,7 @@ export default async function AdminBookingPage({
   const { data, error } = await supabaseAdmin
     .from("bookings")
     .select(
-      "id, session_id, assessment_modality, booking_type, scheduled_date, scheduled_time, demand, requester_email, archived_at, company_name, contact_name, contact_email, contact_phone, candidates_count, notes, service_company, status, public_token, created_at, test_room_sessions(session_date, start_time), booking_candidates(id, booking_id, candidate_name, desired_role, candidate_phone, candidate_email, candidate_status, admin_notes, no_show_notified_at, resume_url, created_at)",
+      "id, session_id, assessment_modality, booking_type, scheduled_date, scheduled_time, demand, requester_email, archived_at, company_name, contact_name, contact_email, contact_phone, candidates_count, notes, service_company, status, public_token, created_at, test_room_sessions(session_date, start_time), booking_candidates(id, booking_id, candidate_session_id, candidate_name, desired_role, candidate_phone, candidate_email, candidate_status, admin_notes, no_show_notified_at, resume_url, created_at, archived_at)",
     )
     .eq("id", id)
     .maybeSingle();
@@ -97,6 +97,20 @@ export default async function AdminBookingPage({
   const candidates = [...(booking.booking_candidates ?? [])].sort((a, b) =>
     a.created_at.localeCompare(b.created_at),
   );
+  const sessionIds = [...new Set(candidates.map(candidate => candidate.candidate_session_id).filter((value): value is string => Boolean(value)))];
+  const { data: candidateSessions } = sessionIds.length
+    ? await supabaseAdmin.from("test_room_sessions").select("id, session_date, start_time").in("id", sessionIds)
+    : { data: [] };
+  const sessionById = new Map((candidateSessions ?? []).map(session => [session.id, session]));
+  const effectiveSchedule = (candidate: typeof candidates[number]) => {
+    if (candidate.candidate_session_id) return sessionById.get(candidate.candidate_session_id) ?? null;
+    if (booking.booking_type === "avulso") return booking.scheduled_date && booking.scheduled_time
+      ? { session_date: booking.scheduled_date, start_time: booking.scheduled_time } : null;
+    return booking.test_room_sessions;
+  };
+  const schedules = candidates.map(effectiveSchedule);
+  const distinctSchedules = new Set(schedules.filter(schedule => schedule).map(schedule => `${schedule!.session_date}|${schedule!.start_time}`));
+  const singleSchedule = distinctSchedules.size === 1 ? schedules.find(schedule => schedule) : null;
 
   return (
     <main className="min-h-screen bg-[#5b2396] px-4 py-6 text-white sm:px-8 lg:px-10">
@@ -181,22 +195,16 @@ export default async function AdminBookingPage({
               label="Data"
               value={
                 <span className="capitalize">
-                  {booking.booking_type === "avulso" && booking.scheduled_date
-                    ? formatDate(booking.scheduled_date)
-                    : booking.test_room_sessions
-                      ? formatDate(booking.test_room_sessions.session_date)
-                      : "Não informada"}
+                  {distinctSchedules.size > 1 ? "Datas por candidato" : singleSchedule
+                    ? formatDate(singleSchedule.session_date) : "Não informada"}
                 </span>
               }
             />
             <DetailItem
               label="Horário"
               value={
-                booking.booking_type === "avulso" && booking.scheduled_time
-                  ? formatTime(booking.scheduled_time)
-                  : booking.test_room_sessions
-                    ? formatTime(booking.test_room_sessions.start_time)
-                    : "Não informado"
+                distinctSchedules.size > 1 ? "Horários por candidato" : singleSchedule
+                  ? formatTime(singleSchedule.start_time) : "Não informado"
               }
             />
             <DetailItem
@@ -276,6 +284,12 @@ export default async function AdminBookingPage({
                       <dd className="font-semibold text-slate-900">
                         {getCandidateStatusLabel(candidate.candidate_status)}
                       </dd>
+                    </div>
+                    <div>
+                      <dt className="text-sm font-medium text-slate-500">Data e horário do candidato</dt>
+                      <dd className="font-semibold text-slate-900">{effectiveSchedule(candidate)
+                        ? `${formatDate(effectiveSchedule(candidate)!.session_date)} às ${formatTime(effectiveSchedule(candidate)!.start_time)}`
+                        : booking.assessment_modality === "online" ? "Avaliação online" : "Não informado"}</dd>
                     </div>
                     <div>
                       <dt className="text-sm font-medium text-slate-500">

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { getAdminAccess } from "@/lib/auth";
 import {
   getAdminServiceCompany,
   isBookingDemand,
@@ -10,9 +10,9 @@ import { supabaseAdmin } from "@/lib/supabase";
 import { generatePublicToken } from "@/lib/tokens";
 
 export async function POST(request: Request) {
-  const user = await getCurrentUser();
-  if (!user)
-    return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+  const access = await getAdminAccess();
+  if (access.response) return access.response;
+  const user = access.user!;
   const requesterEmail = user.email?.trim().toLowerCase() ?? "";
   const serviceCompany = getAdminServiceCompany(requesterEmail);
   if (!serviceCompany)

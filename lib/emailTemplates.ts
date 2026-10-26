@@ -28,6 +28,7 @@ type BookingEmailDetails = {
 };
 
 type NoShowEmailDetails = {
+  appUrl: string;
   assessmentModality: AssessmentModality;
   candidateName: string;
   companyName: string;
@@ -187,8 +188,6 @@ export function buildLinceNotificationEmail(details: BookingEmailDetails) {
 }
 
 export function buildCandidateNoShowEmail(details: NoShowEmailDetails) {
-  const appUrl =
-    process.env.NEXT_PUBLIC_APP_URL ?? "https://lince-agendamentos.vercel.app";
   const scheduleRows =
     details.assessmentModality === "presencial" &&
     details.sessionDate &&
@@ -209,7 +208,7 @@ export function buildCandidateNoShowEmail(details: NoShowEmailDetails) {
     html: renderLayout("Candidato não compareceu à avaliação agendada", [
       [
         "Mensagem",
-        `Informamos que o candidato não compareceu a avaliação agendada. Caso deseje realizar o reagendamento, fique à vontade para inserir as informações no link a seguir:\n${appUrl}`,
+        `Informamos que o candidato não compareceu a avaliação agendada. Caso deseje realizar o reagendamento, fique à vontade para inserir as informações no link a seguir:\n${details.appUrl}`,
       ],
       ["Candidato", details.candidateName],
       ["Cargo", details.desiredRole],

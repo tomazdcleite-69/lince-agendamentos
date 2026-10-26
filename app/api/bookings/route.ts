@@ -5,6 +5,7 @@ import {
   buildLinceNotificationEmail,
 } from "@/lib/emailTemplates";
 import { getEmailConfig, getResendClient } from "@/lib/resend";
+import { getPublicOrigin } from "@/lib/publicOrigin";
 import { getTodayInSaoPauloDateKey } from "@/lib/scheduleGrid";
 import {
   getServiceCompanyLabel,
@@ -111,10 +112,6 @@ function getCandidates(
 
 function errorResponse(message: string, status = 400) {
   return NextResponse.json({ error: message, success: false }, { status });
-}
-
-function getBaseUrl(request: Request) {
-  return request.headers.get("origin") ?? new URL(request.url).origin;
 }
 
 function normalizeEmailError(error: unknown) {
@@ -230,6 +227,12 @@ export async function POST(request: Request) {
 
   const candidates: CandidateInput[] = parsedCandidates.candidates;
   const candidatesCount = candidates.length;
+  let baseUrl: string;
+  try {
+    baseUrl = getPublicOrigin();
+  } catch {
+    return errorResponse("Configuração de links indisponível. Tente novamente mais tarde.", 503);
+  }
 
   const sessionResult =
     assessmentModality === "presencial"
@@ -329,7 +332,6 @@ export async function POST(request: Request) {
       hasResendApiKey: Boolean(process.env.RESEND_API_KEY),
     });
   } else {
-    const baseUrl = getBaseUrl(request);
     const emailDetails = {
       adminUrl: `${baseUrl}/admin`,
       assessmentModality,

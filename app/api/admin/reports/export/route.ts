@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { getAdminAccess } from "@/lib/auth";
 import { getReportWeek } from "@/lib/bookingOperations";
 import {
   buildReportWorkbook,
@@ -12,9 +12,9 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
-  const user = await getCurrentUser();
-  if (!user)
-    return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+  const access = await getAdminAccess();
+  if (access.response) return access.response;
+  const user = access.user!;
   const date = new URL(request.url).searchParams.get("week") ?? "";
   let week;
   try {

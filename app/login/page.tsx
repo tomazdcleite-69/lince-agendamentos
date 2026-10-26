@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import LoginForm from "@/components/LoginForm";
-import { getCurrentUser } from "@/lib/auth";
+import { getCurrentUser, isAuthorizedAdminUser } from "@/lib/auth";
 
 export const dynamic = "force-dynamic";
 
@@ -25,7 +25,7 @@ export default async function LoginPage({ searchParams }: LoginPageProps) {
   const redirectTo = getRedirectTo((await searchParams).redirectTo);
   const user = await getCurrentUser();
 
-  if (user) {
+  if (user && isAuthorizedAdminUser(user)) {
     redirect(redirectTo);
   }
 

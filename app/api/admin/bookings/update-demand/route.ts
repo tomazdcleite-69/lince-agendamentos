@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { getAdminAccess } from "@/lib/auth";
 import { isBookingDemand } from "@/lib/bookingOperations";
 import { supabaseAdmin } from "@/lib/supabase";
 
 export async function POST(request: Request) {
-  if (!(await getCurrentUser()))
-    return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+  const access = await getAdminAccess();
+  if (access.response) return access.response;
   const payload = await request.json().catch(() => null);
   if (
     !payload ||

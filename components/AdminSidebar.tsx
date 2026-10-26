@@ -4,10 +4,11 @@ import {
   CalendarDays,
   CalendarPlus,
   FileSpreadsheet,
+  SlidersHorizontal,
   Settings,
 } from "lucide-react";
 
-export type AdminSection = "principal" | "avulso" | "relatorio";
+export type AdminSection = "principal" | "avulso" | "relatorio" | "agenda";
 const items = [
   {
     section: "principal",
@@ -65,6 +66,14 @@ export default function AdminSidebar({
               <span>{label}</span>
             </Link>
           ))}
+          {process.env.LINCE_SCHEDULE_CONFIGURATION_ENABLED === "true" && (
+            <Link href="/admin/configuracao-agenda"
+              aria-current={activeSection === "agenda" ? "page" : undefined}
+              className={`flex min-h-[68px] items-center gap-3 rounded-[28px] bg-[#8b2be8] px-4 py-3 text-base font-semibold text-white shadow-[6px_6px_0_rgba(0,0,0,0.22)] transition hover:bg-[#9d3cff] ${activeSection === "agenda" ? "ring-4 ring-[#5b2396]/30" : ""}`}>
+              <SlidersHorizontal className="h-6 w-6 shrink-0" aria-hidden="true" />
+              <span>Configuração de Agenda</span>
+            </Link>
+          )}
           <button
             disabled
             title="Em breve"

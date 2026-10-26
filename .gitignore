@@ -44,3 +44,7 @@ next-env.d.ts
 dist
 .DS_Store
 *.log
+
+# Local-only homologation workspace and production schema reference
+/homolog/
+/schema-reference/
