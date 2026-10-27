@@ -220,7 +220,11 @@ export function AdminCandidateCompletedButton({
         type="button"
         onClick={handleMarkCompleted}
         disabled={isPending || isCompleted || !canMarkCompleted}
-        className="rounded-full bg-emerald-600 px-4 py-2 text-xs font-black uppercase tracking-wide text-white shadow-[4px_4px_0_rgba(0,0,0,0.22)] transition hover:-translate-y-0.5 hover:bg-emerald-500 disabled:cursor-not-allowed disabled:bg-slate-400"
+        className={`rounded-full px-4 py-2 text-xs font-black uppercase tracking-wide shadow-[4px_4px_0_rgba(0,0,0,0.22)] transition hover:-translate-y-0.5 disabled:cursor-not-allowed ${
+          isCompleted
+            ? "bg-[#DCFCE7] text-[#166534]"
+            : "bg-emerald-600 text-white hover:bg-emerald-500 disabled:bg-slate-400"
+        }`}
       >
         {isPending ? "Atualizando" : "Realizado"}
       </button>

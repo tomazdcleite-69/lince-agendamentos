@@ -171,6 +171,16 @@ function getCandidateStatusLabel(status: CandidateStatus) {
   return CANDIDATE_STATUS_LABELS[status] ?? status;
 }
 
+function getCandidateStatusColorClass(status: CandidateStatus) {
+  if (status === "realizado") {
+    return "border-[#DCFCE7] bg-[#DCFCE7] text-[#166534]";
+  }
+  if (status === "nao_compareceu") {
+    return "border-[#FEE2E2] bg-[#FEE2E2] text-[#991B1B]";
+  }
+  return "border-[#8b2be8]/30 bg-[#efe4ff] text-[#5b2396]";
+}
+
 function getLegacyCandidateDate(row: AdminCandidateRow) {
   if (row.booking.assessment_modality === "online") {
     return "Online";
@@ -582,7 +592,9 @@ export default async function AdminBookingsPage({
                           {candidate.booking.requester_email || "Não informado"}
                         </td>
                         <td className="px-4 py-4">
-                          <span className="rounded-full border border-[#8b2be8]/30 bg-[#efe4ff] px-3 py-1 text-xs font-semibold text-[#5b2396]">
+                          <span
+                            className={`rounded-full border px-3 py-1 text-xs font-semibold ${getCandidateStatusColorClass(candidate.candidate_status)}`}
+                          >
                             {getCandidateStatusLabel(
                               candidate.candidate_status,
                             )}
@@ -612,10 +624,16 @@ export default async function AdminBookingsPage({
                                   }
                                   initialStatus={candidate.candidate_status}
                                 />
-                                <AdminCandidateCompletedButton
-                                  candidateId={candidate.id}
-                                  initialStatus={candidate.candidate_status}
-                                />
+                                {candidate.candidate_status === "confirmado" ? (
+                                  <AdminCandidateCompletedButton
+                                    candidateId={candidate.id}
+                                    initialStatus={candidate.candidate_status}
+                                  />
+                                ) : (
+                                  <span className="flex items-center justify-center rounded-full bg-[#FEE2E2] px-4 py-2 text-center text-xs font-black uppercase tracking-wide text-[#991B1B] shadow-[4px_4px_0_rgba(0,0,0,0.22)]">
+                                    Não compareceu
+                                  </span>
+                                )}
                               </>
                             ) : null}
 
