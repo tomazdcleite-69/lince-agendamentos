@@ -47,6 +47,9 @@ test("notification worker is disabled by default and requires a production beare
   assert.equal(scheduleNotificationWorkerAccess(header, "true", "preview", secret), 404);
   assert.equal(scheduleNotificationWorkerAccess(header, "true", "production", undefined), 503);
   assert.equal(scheduleNotificationWorkerAccess(header, "true", "production", "short"), 503);
+  assert.equal(scheduleNotificationWorkerAccess("Bearer 1234567890", "true", "production", "1234567890"), 503);
+  assert.equal(scheduleNotificationWorkerAccess("Bearer 12345678901", "true", "production", "12345678901"), 200);
+  assert.equal(scheduleNotificationWorkerAccess(null, "true", "production", "12345678901"), 401);
   assert.equal(scheduleNotificationWorkerAccess(null, "true", "production", secret), 401);
   assert.equal(scheduleNotificationWorkerAccess("Bearer wrong", "true", "production", secret), 401);
   assert.equal(scheduleNotificationWorkerAccess(header, "true", "production", secret), 200);

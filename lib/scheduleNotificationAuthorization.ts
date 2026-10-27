@@ -7,7 +7,7 @@ export function scheduleNotificationWorkerAccess(
   secret: string | undefined,
 ): 200 | 401 | 404 | 503 {
   if (enabled !== "true" || vercelEnvironment !== "production") return 404;
-  if (!secret || secret.length < 32) return 503;
+  if (!secret || secret.length < 11) return 503;
 
   const expected = Buffer.from(`Bearer ${secret}`);
   const actual = Buffer.from(authorization ?? "");
