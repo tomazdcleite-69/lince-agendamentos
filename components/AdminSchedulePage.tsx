@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Bell, CalendarPlus, History, Pencil, RefreshCw, X } from "lucide-react";
 import type { ScheduleAdminSession, ScheduleChangeEvent, ScheduleInternalAlertOverviewRow, ScheduleMovePreview } from "@/types";
 import { countLabel, notificationProcessingFeedback, notificationStateLabel } from "@/lib/scheduleAdminLabels";
+import AdminWeeklyPreset from "@/components/AdminWeeklyPreset";
 
 type Form = { date: string; time: string; capacity: number; status: "aberta" | "fechada"; reason: string };
 type Editor = { mode: "create" | "edit"; session?: ScheduleAdminSession; form: Form; requestId: string };
@@ -167,6 +168,7 @@ export default function AdminSchedulePage({ localNotificationProcessingEnabled }
   };
 
   return <>
+    <AdminWeeklyPreset onGenerated={refresh} />
     <div className="mb-6 flex flex-wrap items-end gap-3 rounded-lg bg-white p-4 text-slate-950 shadow-[6px_6px_0_rgba(0,0,0,0.25)]">
       <label className="min-w-36 flex-1 text-sm font-semibold">De<input className={input} type="date" value={from} onChange={event => setFrom(event.target.value)} /></label>
       <label className="min-w-36 flex-1 text-sm font-semibold">Até<input className={input} type="date" value={to} onChange={event => setTo(event.target.value)} /></label>

@@ -80,6 +80,22 @@ export type ScheduleAdminSession = TestRoomSessionWithAvailability & {
   linked_candidates: number;
 };
 
+export type ScheduleWeeklyPresetRule = {
+  weekday: number;
+  time: string;
+  capacity: number;
+  status: "aberta" | "fechada";
+};
+
+export type ScheduleWeeklyPresetPreview = {
+  today: string;
+  through: string;
+  revision: number;
+  enabled: boolean;
+  toCreate: { date: string; time: string; capacity: number; status: string }[];
+  existing: { date: string; time: string; status: string }[];
+};
+
 export type ScheduleMovePreview = {
   source_session_id: string;
   old_date: string;
@@ -230,6 +246,17 @@ type TableDefinition<Row, Insert, Update> = {
 export type Database = {
   public: {
     Tables: {
+      schedule_weekly_preset_state: TableDefinition<
+        { id: boolean; enabled: boolean; horizon_weeks: number; revision: number;
+          updated_at: string; updated_by: string | null }, never, never
+      >;
+      schedule_weekly_preset_slots: TableDefinition<
+        { weekday: number; start_time: string; capacity: number; status: "aberta" | "fechada" },
+        never, never
+      >;
+      schedule_weekly_preset_exceptions: TableDefinition<
+        { excluded_date: string; reason: string }, never, never
+      >;
       schedule_change_events: TableDefinition<ScheduleChangeEvent, never, never>;
       schedule_internal_alerts: TableDefinition<
         ScheduleInternalAlertRow,
@@ -323,6 +350,20 @@ export type Database = {
       };
     };
     Functions: {
+      admin_preview_schedule_weekly_preset: {
+        Args: Record<PropertyKey, never>;
+        Returns: ScheduleWeeklyPresetPreview;
+      };
+      admin_save_schedule_weekly_preset: {
+        Args: { p_operator_user_id: string; p_expected_revision: number;
+          p_horizon_weeks: number; p_rules: Json };
+        Returns: number;
+      };
+      admin_generate_schedule_weekly_preset: {
+        Args: { p_operator_user_id: string; p_expected_revision: number;
+          p_expected_today: string; p_activate: boolean };
+        Returns: { created: number; existing: number; enabled: boolean };
+      };
       admin_set_booking_status: {
         Args: { p_booking_id: string; p_new_status: BookingStatus;
           p_note: string; p_operator_user_id: string };
